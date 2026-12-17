@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String?
+  email          String    @unique
+  emailVerified  DateTime?
+  image          String?
+  passwordHash   String?
+  role           String    @default("TEAM_MEMBER")
+  accounts       Account[]
+  sessions       Session[]
+  ownedProjects  Project[] @relation("ProjectOwner")
+  assignedTasks  Task[]    @relation("AssignedTasks")
+  comments       TaskComment[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  clientName  String
+  description String?
+  status      String        @default("ACTIVE")
+  ownerId     String
+  owner       User          @relation("ProjectOwner", fields: [ownerId], references: [id])
+  aspects     Aspect[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model Aspect {
+  id             String   @id @default(cuid())
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  weight         Int      @default(1)
+  estimatedHours Int      @default(0)
+  orderIndex     Int      @default(0)
+  tasks          Task[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Task {
+  id             String     @id @default(cuid())
+  aspectId       String
+  aspect         Aspect     @relation(fields: [aspectId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  weight         Int        @default(1)
+  estimatedHours Int        @default(0)
+  status         String     @default("TODO")
+  dueDate        DateTime?
+  assigneeId     String?
+  assignee       User?      @relation("AssignedTasks", fields: [assigneeId], references: [id])
+  comments       TaskComment[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model TaskComment {
+  id        String      @id @default(cuid())
+  taskId    String
+  task      Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User        @relation(fields: [authorId], references: [id])
+  type      String      @default("OBSERVATION")
+  content   String
+  createdAt DateTime    @default(now())
+}
